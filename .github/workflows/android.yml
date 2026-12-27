@@ -87,6 +87,20 @@ jobs:
             cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/nutri-journal-debug.apk"
           fi
 
+      - name: Check the APK contents
+        run: |
+          set -euo pipefail
+          APK=$(ls "$RUNNER_TEMP"/nutri-journal*.apk)
+          unzip -l "$APK" > "$RUNNER_TEMP/apk-list.txt"
+          for f in assets/www/index.html assets/www/version.json assets/www/js/app.js assets/www/js/native.js assets/www/fonts/InterVariable.woff2 classes.dex AndroidManifest.xml; do
+            grep -q " $f\$" "$RUNNER_TEMP/apk-list.txt" || { echo "missing $f"; exit 1; }
+          done
+          if grep -qE 'assets/www/(sw\.js|tests/|android/|\.github/)' "$RUNNER_TEMP/apk-list.txt"; then echo "unexpected files in APK"; exit 1; fi
+          if [ "$HAS_KEYS" = "true" ]; then
+            "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$APK" | grep -i "certificate DN"
+          fi
+          ls -la "$APK"
+
       - name: Keep the APK as a build file
         uses: actions/upload-artifact@v4
         with:
