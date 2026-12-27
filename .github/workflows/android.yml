@@ -1,0 +1,129 @@
+# Builds the Android app (android/) with the web files bundled in.
+#
+# - Every push: run the web and Android tests and build the APK.
+# - Pushes to main with the RELEASE_KEYS secret set: sign the APK, build the
+#   signed update (web.zip + manifest.json + manifest.json.sig) and publish
+#   them as a GitHub release. Installed apps read the latest release to
+#   update themselves (android/.../Updater.java).
+#
+# RELEASE_KEYS = base64 of a .tgz with keystore.p12, keystore-pass.txt and
+# update-key.pem. It exists only as a repository secret, never in the code.
+name: Android app
+
+on:
+  push:
+    branches: [main, claude-development]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HAS_KEYS: ${{ secrets.RELEASE_KEYS != '' }}
+      RELEASE: ${{ github.ref == 'refs/heads/main' && secrets.RELEASE_KEYS != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Web tests
+        run: npm test
+
+      - name: Bundle the web files
+        run: |
+          set -euo pipefail
+          WWW=android/app/src/main/assets/www
+          rm -rf "$WWW"
+          mkdir -p "$WWW"
+          cp -r index.html manifest.webmanifest version.json css js fonts icons "$WWW"/
+          rm -f "$WWW/icons/share.jpg"
+          (cd "$WWW" && zip -qrX "$RUNNER_TEMP/web.zip" .)
+          echo "WEB_VERSION=$(node -p "require('./version.json').version")" >> "$GITHUB_ENV"
+
+      - name: Unpack the signing keys
+        if: env.HAS_KEYS == 'true'
+        env:
+          RELEASE_KEYS: ${{ secrets.RELEASE_KEYS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s' "$RELEASE_KEYS" | tr -d ' \r\n' | base64 -d | tar xz -C "$RUNNER_TEMP/keys"
+          PASS=$(cat "$RUNNER_TEMP/keys/keystore-pass.txt")
+          echo "::add-mask::$PASS"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/keys/keystore.p12" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+
+      - name: Build the APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          cd android
+          if [ "$HAS_KEYS" = "true" ]; then
+            gradle --no-daemon test assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/nutri-journal.apk"
+          else
+            gradle --no-daemon test assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/nutri-journal-debug.apk"
+          fi
+
+      - name: Keep the APK as a build file
+        uses: actions/upload-artifact@v4
+        with:
+          name: nutri-journal-apk
+          path: ${{ runner.temp }}/nutri-journal*.apk
+          retention-days: 14
+
+      - name: Sign the update and publish the release
+        if: env.RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          SHELL_VERSION=$(cat "$GITHUB_WORKSPACE/android/shell-version.txt")
+          TAG="build-$RUN"
+          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG"
+          WEB_SHA=$(sha256sum web.zip | cut -d' ' -f1)
+          APK_SHA=$(sha256sum nutri-journal.apk | cut -d' ' -f1)
+          node -e '
+            const [base, ver, sha, size, shell, run, apkSha] = process.argv.slice(1);
+            const m = {
+              web: { version: ver, url: `${base}/web.zip`, sha256: sha, size: Number(size), minShell: Number(shell) },
+              apk: { shell: Number(shell), versionCode: Number(run), url: `${base}/nutri-journal.apk`, sha256: apkSha },
+            };
+            require("fs").writeFileSync("manifest.json", JSON.stringify(m, null, 2) + "\n");
+          ' "$BASE" "$WEB_VERSION" "$WEB_SHA" "$(stat -c %s web.zip)" "$SHELL_VERSION" "$RUN" "$APK_SHA"
+          openssl dgst -sha256 -sign keys/update-key.pem -out manifest.der manifest.json
+          base64 -w0 manifest.der > manifest.json.sig
+          # Check against the public key built into the app before publishing.
+          KEY=$(grep -o 'MFkw[A-Za-z0-9+/=]*' "$GITHUB_WORKSPACE/android/app/src/main/java/io/github/ryguydesign/nutrijournal/UpdateCore.java")
+          printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$KEY" > app-key.pem
+          openssl dgst -sha256 -verify app-key.pem -signature manifest.der manifest.json
+          cat manifest.json
+          gh release create "$TAG" nutri-journal.apk web.zip manifest.json manifest.json.sig \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Nutri-journal $TAG" \
+            --notes "Android app build $RUN (web version $WEB_VERSION). Install: download nutri-journal.apk on your Android phone and open it. Installed apps update themselves."
+          rm -rf keys

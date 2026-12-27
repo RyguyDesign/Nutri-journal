@@ -4,6 +4,7 @@ import { ACTIVITY_LEVELS, GOALS, RATES, validateProfile, maxDeficit, currentDefi
 import { applyRecommendation } from './targets-compare.js';
 import { rangeSlider } from './slider.js';
 import * as store from '../data/store.js';
+import * as native from '../native.js';
 import { FASTING_IDS, eatingWindow } from '../core/diet.js';
 
 const RANGES = { age: [18, 100], heightCm: [120, 230], weightKg: [35, 300], targetWeightKg: [35, 300] };
@@ -337,7 +338,18 @@ async function dataCard() {
     try {
       const backup = await store.buildBackup();
       const name = `nutri-journal-backup-${backup.exportedAt.slice(0, 10)}.json`;
-      const file = new File([JSON.stringify(backup, null, 2)], name, { type: 'application/json' });
+      const text = JSON.stringify(backup, null, 2);
+      // Android app: Android's own "save as" screen (any folder, Drive, …).
+      if (native.canSaveFile()) {
+        try {
+          await native.saveFile(name, 'application/json', text);
+          toast(t('data.exported'));
+        } catch (err) {
+          if (err.name !== 'AbortError') toast(t('err.generic', { msg: err.message }), 'error');
+        }
+        return;
+      }
+      const file = new File([text], name, { type: 'application/json' });
       // On phones, the share sheet lets you save to Files, Drive or mail it.
       if (navigator.canShare?.({ files: [file] })) {
         try {

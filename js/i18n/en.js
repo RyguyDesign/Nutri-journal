@@ -148,7 +148,7 @@ export default {
   'privacy.leavesH': 'What leaves your phone, and when',
   'privacy.off': 'Online food search and barcode scans: your search words or the barcode number go to Open Food Facts (openfoodfacts.org, a non-profit food database in France). Like any website, it sees your IP address. Nothing else from your journal is sent.',
   'privacy.ocr': 'Reading a label photo: the first time, the app asks before downloading a text-reading tool from jsDelivr (cdn.jsdelivr.net), which sees your IP address. The photo is read on the phone and is never uploaded.',
-  'privacy.host': 'Opening and updating the app: its files come from GitHub Pages (GitHub, Inc.), which sees your IP address, as with any website.',
+  'privacy.host': 'Opening and updating the app: the web version loads from GitHub Pages; the Android app checks GitHub for updates when it opens. Either way GitHub, Inc. sees your IP address, as with any website. Android app updates are digitally signed and checked before they are used.',
   'privacy.backup': 'Backups: only go where you save or share them.',
   'privacy.notH': 'What the app does not do',
   'privacy.not': 'No account or login, no cookies, no analytics or tracking, no ads, no third-party fonts or scripts on start-up, and no sending of your weight, food or health data anywhere.',

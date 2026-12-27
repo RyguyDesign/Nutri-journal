@@ -1,0 +1,62 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Bump shell-version.txt whenever the Android code changes in a way the web
+// files depend on; older apps then offer the new APK (see Updater.java).
+def shellVersion = rootProject.file('shell-version.txt').text.trim().toInteger()
+def code = (System.getenv('VERSION_CODE') ?: '1').toInteger()
+def keystore = System.getenv('KEYSTORE_FILE')
+
+android {
+    namespace 'io.github.ryguydesign.nutrijournal'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.ryguydesign.nutrijournal'
+        minSdk 26
+        targetSdk 34
+        versionCode code
+        versionName "1.${shellVersion}.${code}"
+        buildConfigField 'int', 'SHELL_VERSION', "${shellVersion}"
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            if (keystore) {
+                storeFile file(keystore)
+                storeType 'pkcs12'
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias 'nutrijournal'
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystore ? signingConfigs.release : null
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.core:core:1.13.1'
+    testImplementation 'junit:junit:4.13.2'
+}
