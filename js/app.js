@@ -1,5 +1,6 @@
 import { watchForUpdates } from './update.js';
 import { IN_APP } from './native.js';
+import { startWidgetSync } from './widget.js';
 import { h, toast } from './ui/dom.js';
 import { today } from './core/dates.js';
 import { t, setLocale } from './i18n/i18n.js';
@@ -114,6 +115,7 @@ async function start() {
     });
   }
   store.requestPersistence();
+  startWidgetSync(); // Android home-screen widget (does nothing in a browser)
   if (!IN_APP && 'serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Service worker not registered', e));
   }

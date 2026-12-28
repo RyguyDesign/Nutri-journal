@@ -52,3 +52,12 @@ export const saveFile = (name, mime, text) => call('saveFile', { name, mime, tex
 
 /** Shell details: { shell, versionName, webVersion }. */
 export const appInfo = () => call('appInfo');
+
+/** Send today's summary to the home-screen widget (js/widget.js). */
+export const updateWidget = (summary) => call('widgetData', { summary });
+
+/** Water added with the widget's button that the journal doesn't have yet. */
+export const pendingWater = () => call('pendingWater');
+
+/** Confirm widget water was added to the journal, so the shell forgets it. */
+export const ackWater = (ids) => call('ackWater', { ids });

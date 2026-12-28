@@ -39,7 +39,8 @@ import org.json.JSONObject;
  * The Android app: a full-screen WebView showing the web app from local files
  * (LocalContent), plus the Android pieces a browser can't do: camera
  * permission, photo picker with camera, saving backups through Android's
- * "save as" screen, the back button, and updates (Updater).
+ * "save as" screen, the back button, updates (Updater) and the data for the
+ * home-screen widget (NutriWidget).
  *
  * Security (OWASP MASVS): only the app's own origin is loaded in the WebView;
  * other links open in the browser. No file or content URL access. The bridge
@@ -187,6 +188,8 @@ public class MainActivity extends Activity implements Updater.Listener {
             web.reload();
         }
         if (now - Updater.lastCheck(this) > CHECK_EVERY_MS) Updater.checkAsync(this, this);
+        // Let the page pick up water logged on the widget and refresh it.
+        web.evaluateJavascript("window.__nutriNativeEvent && window.__nutriNativeEvent('resume')", null);
     }
 
     @Override
@@ -235,6 +238,18 @@ public class MainActivity extends Activity implements Updater.Listener {
                             .put("versionName", BuildConfig.VERSION_NAME)
                             .put("webVersion", Updater.currentVersion(this));
                     reply.postMessage(info.toString());
+                    break;
+                case "widgetData":
+                    if (NutriWidget.saveSummary(this, msg.optJSONObject("summary"))) replyOk(reply, id, null);
+                    else replyError(reply, id, "bad summary", false);
+                    break;
+                case "pendingWater":
+                    replyOk(reply, id, new JSONObject().put("items", NutriWidget.pending(this)));
+                    break;
+                case "ackWater":
+                    NutriWidget.ack(this, msg.optJSONArray("ids") != null ? msg.optJSONArray("ids") : new org.json.JSONArray());
+                    NutriWidget.updateAll(this);
+                    replyOk(reply, id, null);
                     break;
                 default:
                     replyError(reply, id, "unknown request", false);
@@ -285,6 +300,15 @@ public class MainActivity extends Activity implements Updater.Listener {
             }
         } else {
             replyError(r, id, error, cancelled);
+        }
+    }
+
+    private static void replyOk(JavaScriptReplyProxy reply, int id, JSONObject extra) {
+        try {
+            JSONObject r = extra != null ? extra : new JSONObject();
+            reply.postMessage(r.put("id", id).put("ok", true).toString());
+        } catch (Exception ignored) {
+            // nothing to report to
         }
     }
 

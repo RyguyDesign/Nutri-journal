@@ -2,7 +2,7 @@
 // phone is online; the cached copy is used when offline.
 // Bump CACHE when the file list changes.
 
-const CACHE = 'nutri-journal-v61';
+const CACHE = 'nutri-journal-v62';
 const SHELL = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const SHELL = [
   './css/app.css',
   './js/app.js',
   './js/native.js',
+  './js/widget.js',
   './js/boot.js',
   './fonts/InterVariable.woff2',
   './js/ui/diet-status.js',

@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Same values as the "neon glass" tokens in css/app.css -->
     <color name="bg">#050806</color>
+    <color name="accent">#2FE08A</color>
+    <color name="over">#FFB53D</color>
+    <color name="protein">#FF6B78</color>
+    <color name="water">#5AB4FF</color>
+    <color name="text">#E8EDE9</color>
+    <color name="muted">#9AA39D</color>
 </resources>

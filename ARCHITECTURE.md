@@ -213,3 +213,9 @@ A small Java shell around the web app; the web files are the same as the browser
 - Bump `android/shell-version.txt` when the Android code changes; web bundles carry `minShell` = that number, so older apps stop taking web updates that need the new shell and get the APK offer instead.
 - Build: `.github/workflows/android.yml`. Every push runs the web tests, the Android unit tests (`UpdateCoreTest`) and builds the APK and checks its contents. On main, with the `RELEASE_KEYS` secret (base64 .tgz: `keystore.p12`, `keystore-pass.txt`, `update-key.pem`), it signs the APK, signs the update manifest, verifies it against the key in the app and publishes release `build-<run>`. Keys never go in the repository (`.gitignore` blocks key files).
 - Install link: https://github.com/RyguyDesign/Nutri-journal/releases/latest/download/nutri-journal.apk
+
+## Home-screen widget (shell 2)
+- `NutriWidget` (AppWidgetProvider, not exported): calories left / over with a bar, protein eaten / target, water with a "+250 ml" button. 4×2, resizable. Tapping elsewhere opens the app.
+- Data: the widget can't read IndexedDB, so `js/widget.js` sends a summary (`widgetData`: date, kcal, targets, protein, water) after every store change, on start and when the app resumes. The shell validates and keeps it in SharedPreferences.
+- Water button: taps are queued in the shell (`pendingWater`, with ids) and shown on the widget at once; the app adds them to the journal on its next run and confirms them (`ackWater`), so a tap is never lost or counted twice. On a new day the widget shows an empty day until the app sends new numbers (refresh every 30 min).
+- Older shells (1) answer "unknown request"; the web side ignores that.
