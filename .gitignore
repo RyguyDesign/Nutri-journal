@@ -1,0 +1,10 @@
+# Android build (web files are copied into assets at build time)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/
+*.keystore
+*.p12
+*.jks
+release-keys*

@@ -1,4 +1,5 @@
 import { watchForUpdates } from './update.js';
+import { IN_APP } from './native.js';
 import { h, toast } from './ui/dom.js';
 import { today } from './core/dates.js';
 import { t, setLocale } from './i18n/i18n.js';
@@ -103,12 +104,17 @@ async function start() {
   });
   await render();
   window.__appStarted = true;
-  watchForUpdates({
-    isBusy: () => resolve().route.view.live === false,
-    onAvailable: () => toast(t('app.updateReady'), 'info', { label: t('app.updateReload'), fn: () => location.reload() }),
-  });
+  // Inside the Android app the shell updates the app files itself (signed
+  // updates, android/) and serves them offline, so the web update check and
+  // the service worker are only for the browser version.
+  if (!IN_APP) {
+    watchForUpdates({
+      isBusy: () => resolve().route.view.live === false,
+      onAvailable: () => toast(t('app.updateReady'), 'info', { label: t('app.updateReload'), fn: () => location.reload() }),
+    });
+  }
   store.requestPersistence();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  if (!IN_APP && 'serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Service worker not registered', e));
   }
 }

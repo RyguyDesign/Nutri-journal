@@ -47,3 +47,6 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions and calculation rule
 ## Disclaimer
 
 Calorie and macro targets are estimates from standard formulas, not medical advice.
+
+## Android app
+Download https://github.com/RyguyDesign/Nutri-journal/releases/latest/download/nutri-journal.apk on an Android phone, open it and allow the install. The app works offline and updates itself (signed updates). To move your data from the web version: Me → Export backup in the web app, then Me → Import backup in the Android app.
