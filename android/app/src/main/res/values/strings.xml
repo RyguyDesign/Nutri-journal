@@ -6,4 +6,16 @@
     <string name="apk_update_download">Download</string>
     <string name="later">Later</string>
     <string name="no_browser">No browser found to open the link.</string>
+    <string name="widget_description">Calories left, protein and water for today, with a +250 ml water button.</string>
+    <string name="widget_today">Nutri-journal · Today</string>
+    <string name="widget_setup">Open Nutri-journal once to show today\'s numbers here.</string>
+    <string name="widget_kcal_left">kcal left</string>
+    <string name="widget_kcal_over">kcal over</string>
+    <string name="widget_kcal_detail">%1$s of %2$s kcal eaten</string>
+    <string name="widget_protein">Protein</string>
+    <string name="widget_protein_value">%1$s / %2$s g</string>
+    <string name="widget_water">Water</string>
+    <string name="widget_water_value">%1$s / %2$s L</string>
+    <string name="widget_add_water">+250 ml</string>
+    <string name="widget_add_water_desc">Add 250 ml of water</string>
 </resources>
