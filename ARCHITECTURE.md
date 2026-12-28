@@ -212,7 +212,7 @@ A small Java shell around the web app; the web files are the same as the browser
 - Every release must bump `version.json` (and the service worker cache name): installed apps only take a web bundle whose version is newer than theirs.
 - Bump `android/shell-version.txt` when the Android code changes; web bundles carry `minShell` = that number, so older apps stop taking web updates that need the new shell and get the APK offer instead.
 - Build: `.github/workflows/android.yml`. Every push runs the web tests, the Android unit tests (`UpdateCoreTest`) and builds the APK and checks its contents. On main, with the `RELEASE_KEYS` secret (base64 .tgz: `keystore.p12`, `keystore-pass.txt`, `update-key.pem`), it signs the APK, signs the update manifest, verifies it against the key in the app and publishes release `build-<run>`. Keys never go in the repository (`.gitignore` blocks key files).
-- Install link: https://github.com/RyguyDesign/Nutri-journal/releases/latest/download/nutri-journal.apk
+- Install link: https://github.com/RyguyDesign/Nutri-journal/releases/latest (file nutri-journal-<version>.apk, e.g. nutri-journal-1.2.8.apk; version = 1.<shell>.<build>)
 
 ## Home-screen widget (shell 2)
 - `NutriWidget` (AppWidgetProvider, not exported): calories left / over with a bar, protein eaten / target, water with a "+250 ml" button. 4×2, resizable. Tapping elsewhere opens the app.
