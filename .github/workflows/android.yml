@@ -58,6 +58,8 @@ jobs:
           rm -f "$WWW/icons/share.jpg"
           (cd "$WWW" && zip -qrX "$RUNNER_TEMP/web.zip" .)
           echo "WEB_VERSION=$(node -p "require('./version.json').version")" >> "$GITHUB_ENV"
+          # App version shown on the phone and in the APK file name: 1.<shell>.<build>
+          echo "APP_VERSION=1.$(cat android/shell-version.txt).${{ github.run_number }}" >> "$GITHUB_ENV"
 
       - name: Unpack the signing keys
         if: env.HAS_KEYS == 'true'
@@ -81,10 +83,10 @@ jobs:
           cd android
           if [ "$HAS_KEYS" = "true" ]; then
             gradle --no-daemon test assembleRelease
-            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/nutri-journal.apk"
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/nutri-journal-$APP_VERSION.apk"
           else
             gradle --no-daemon test assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/nutri-journal-debug.apk"
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/nutri-journal-$APP_VERSION-debug.apk"
           fi
 
       - name: Check the APK contents
@@ -120,15 +122,16 @@ jobs:
           TAG="build-$RUN"
           BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG"
           WEB_SHA=$(sha256sum web.zip | cut -d' ' -f1)
-          APK_SHA=$(sha256sum nutri-journal.apk | cut -d' ' -f1)
+          APK="nutri-journal-$APP_VERSION.apk"
+          APK_SHA=$(sha256sum "$APK" | cut -d' ' -f1)
           node -e '
-            const [base, ver, sha, size, shell, run, apkSha] = process.argv.slice(1);
+            const [base, ver, sha, size, shell, run, apkSha, appVersion] = process.argv.slice(1);
             const m = {
               web: { version: ver, url: `${base}/web.zip`, sha256: sha, size: Number(size), minShell: Number(shell) },
-              apk: { shell: Number(shell), versionCode: Number(run), url: `${base}/nutri-journal.apk`, sha256: apkSha },
+              apk: { shell: Number(shell), versionCode: Number(run), versionName: appVersion, url: `${base}/nutri-journal-${appVersion}.apk`, sha256: apkSha },
             };
             require("fs").writeFileSync("manifest.json", JSON.stringify(m, null, 2) + "\n");
-          ' "$BASE" "$WEB_VERSION" "$WEB_SHA" "$(stat -c %s web.zip)" "$SHELL_VERSION" "$RUN" "$APK_SHA"
+          ' "$BASE" "$WEB_VERSION" "$WEB_SHA" "$(stat -c %s web.zip)" "$SHELL_VERSION" "$RUN" "$APK_SHA" "$APP_VERSION"
           openssl dgst -sha256 -sign keys/update-key.pem -out manifest.der manifest.json
           base64 -w0 manifest.der > manifest.json.sig
           # Check against the public key built into the app before publishing.
@@ -136,8 +139,8 @@ jobs:
           printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$KEY" > app-key.pem
           openssl dgst -sha256 -verify app-key.pem -signature manifest.der manifest.json
           cat manifest.json
-          gh release create "$TAG" nutri-journal.apk web.zip manifest.json manifest.json.sig \
+          gh release create "$TAG" "$APK" web.zip manifest.json manifest.json.sig \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title "Nutri-journal $TAG" \
-            --notes "Android app build $RUN (web version $WEB_VERSION). Install: download nutri-journal.apk on your Android phone and open it. Installed apps update themselves."
+            --title "Nutri-journal $APP_VERSION" \
+            --notes "Android app $APP_VERSION (web version $WEB_VERSION). Install: download $APK on your Android phone and open it. Installed apps update themselves."
           rm -rf keys
