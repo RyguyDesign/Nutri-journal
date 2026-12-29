@@ -41,6 +41,13 @@ final class Updater {
     private static final String PREFS = "updates";
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
 
+    /** What a check found. Null fields: nothing of that kind. */
+    static final class Result {
+        String apkUrl;      // newer app (APK) to download
+        String apkVersion;  // its version name, e.g. 1.3.12
+        String webReady;    // newer web files downloaded, used on restart
+    }
+
     interface Listener {
         void onApkAvailable(String url);
         void onWebReady(String version);
@@ -117,19 +124,45 @@ final class Updater {
         final Handler main = new Handler(Looper.getMainLooper());
         IO.execute(() -> {
             try {
-                check(c, main, listener);
-                prefs(c).edit().putLong("lastCheck", System.currentTimeMillis()).apply();
+                Result r = check(c);
+                if (r.apkUrl != null) main.post(() -> listener.onApkAvailable(r.apkUrl));
+                if (r.webReady != null) main.post(() -> listener.onWebReady(r.webReady));
             } catch (Exception e) {
                 // Offline or a bad update: keep using what we have.
             }
         });
     }
 
+    interface Done {
+        void done(Result result, Exception error);
+    }
+
+    /** Check now (the "Check for updates" button); the answer comes on the main thread. */
+    static void checkNow(Context context, Done done) {
+        final Context c = context.getApplicationContext();
+        final Handler main = new Handler(Looper.getMainLooper());
+        IO.execute(() -> {
+            try {
+                Result r = check(c);
+                main.post(() -> done.done(r, null));
+            } catch (Exception e) {
+                main.post(() -> done.done(null, e));
+            }
+        });
+    }
+
+    /** A newer web version is downloaded and waiting for a restart. */
+    static String readyVersion(Context c) {
+        String ready = prefs(c).getString("ready", null);
+        return ready != null && UpdateCore.compareVersions(ready, currentVersion(c)) > 0 ? ready : null;
+    }
+
     static long lastCheck(Context c) {
         return prefs(c).getLong("lastCheck", 0);
     }
 
-    private static void check(Context c, Handler main, Listener listener) throws Exception {
+    private static Result check(Context c) throws Exception {
+        Result result = new Result();
         byte[] manifest = get(MANIFEST_URL, 256 * 1024);
         String signature = new String(get(SIGNATURE_URL, 4096), StandardCharsets.US_ASCII);
         if (!UpdateCore.verify(manifest, signature, UpdateCore.publicKey(UpdateCore.UPDATE_PUBLIC_KEY))) {
@@ -140,20 +173,25 @@ final class Updater {
         JSONObject apk = json.optJSONObject("apk");
         if (apk != null && apk.optInt("shell", 0) > BuildConfig.SHELL_VERSION) {
             String url = apk.optString("url", "");
-            if (url.startsWith(REPO)) main.post(() -> listener.onApkAvailable(url));
+            if (url.startsWith(REPO)) {
+                result.apkUrl = url;
+                result.apkVersion = apk.optString("versionName", "");
+            }
         }
+        prefs(c).edit().putLong("lastCheck", System.currentTimeMillis()).apply();
+        result.webReady = readyVersion(c);
 
         JSONObject web = json.optJSONObject("web");
-        if (web == null || web.optInt("minShell", 1) > BuildConfig.SHELL_VERSION) return;
+        if (web == null || web.optInt("minShell", 1) > BuildConfig.SHELL_VERSION) return result;
         String version = web.optString("version", "");
         String newest = currentVersion(c);
         String ready = prefs(c).getString("ready", null);
         if (ready != null && UpdateCore.compareVersions(ready, newest) > 0) newest = ready;
-        if (UpdateCore.compareVersions(version, newest) <= 0) return;
+        if (UpdateCore.compareVersions(version, newest) <= 0) return result;
 
         String url = web.optString("url", "");
         String sha = web.optString("sha256", "").toLowerCase(Locale.ROOT);
-        if (!url.startsWith(REPO) || !sha.matches("[0-9a-f]{64}")) return;
+        if (!url.startsWith(REPO) || !sha.matches("[0-9a-f]{64}")) return result;
 
         File zip = new File(c.getCacheDir(), "web-update.zip");
         download(url, zip, UpdateCore.MAX_ZIP_BYTES);
@@ -176,11 +214,12 @@ final class Updater {
                 throw new IOException("update unusable");
             }
             prefs(c).edit().putString("ready", version).apply();
-            main.post(() -> listener.onWebReady(version));
+            result.webReady = version;
         } finally {
             //noinspection ResultOfMethodCallIgnored
             zip.delete();
         }
+        return result;
     }
 
     private static HttpURLConnection open(String url) throws IOException {

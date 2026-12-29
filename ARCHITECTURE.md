@@ -219,3 +219,6 @@ A small Java shell around the web app; the web files are the same as the browser
 - Data: the widget can't read IndexedDB, so `js/widget.js` sends a summary (`widgetData`: date, kcal, targets, protein, water) after every store change, on start and when the app resumes. The shell validates and keeps it in SharedPreferences.
 - Water button: taps are queued in the shell (`pendingWater`, with ids) and shown on the widget at once; the app adds them to the journal on its next run and confirms them (`ackWater`), so a tap is never lost or counted twice. On a new day the widget shows an empty day until the app sends new numbers (refresh every 30 min).
 - Older shells (1) answer "unknown request"; the web side ignores that.
+
+## Manual update check (shell 3)
+- Me → App (Android app only): version, "updated" date of the app files, and "Check for updates". Bridge: `checkUpdates` (runs the same signed check as on start; answers with a newer APK and/or downloaded app files), `applyUpdate` (switch to downloaded files now and reload), `openApk` (opens only this repo's release links in the browser). The automatic pop-up still appears at most once a day; the button works any time.

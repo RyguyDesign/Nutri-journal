@@ -61,3 +61,16 @@ export const pendingWater = () => call('pendingWater');
 
 /** Confirm widget water was added to the journal, so the shell forgets it. */
 export const ackWater = (ids) => call('ackWater', { ids });
+
+/**
+ * Check for updates now. Resolves with { versionName, webVersion, apkUrl?,
+ * apkVersion?, webReady? }: apkUrl = a newer app to install, webReady = newer
+ * app files downloaded and ready to use.
+ */
+export const checkUpdates = () => call('checkUpdates');
+
+/** Start using downloaded app files now (reloads the app). */
+export const applyUpdate = () => call('applyUpdate');
+
+/** Open the download of a newer APK (only GitHub release links of this app). */
+export const openApk = (url) => call('openApk', { url });
