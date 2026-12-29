@@ -239,6 +239,28 @@ public class MainActivity extends Activity implements Updater.Listener {
                             .put("webVersion", Updater.currentVersion(this));
                     reply.postMessage(info.toString());
                     break;
+                case "checkUpdates":
+                    checkUpdates(id, reply);
+                    break;
+                case "applyUpdate":
+                    // Switch to the downloaded web files now (the person asked).
+                    if (Updater.promoteReady(this)) {
+                        replyOk(reply, id, null);
+                        content.setDir(Updater.activeDir(this));
+                        web.post(() -> web.reload());
+                    } else {
+                        replyError(reply, id, "nothing to apply", false);
+                    }
+                    break;
+                case "openApk":
+                    String url = msg.optString("url", "");
+                    if (url.startsWith(Updater.REPO)) {
+                        openExternal(Uri.parse(url));
+                        replyOk(reply, id, null);
+                    } else {
+                        replyError(reply, id, "not allowed", false);
+                    }
+                    break;
                 case "widgetData":
                     if (NutriWidget.saveSummary(this, msg.optJSONObject("summary"))) replyOk(reply, id, null);
                     else replyError(reply, id, "bad summary", false);
@@ -257,6 +279,25 @@ public class MainActivity extends Activity implements Updater.Listener {
         } catch (Exception e) {
             replyError(reply, id, "bad request", false);
         }
+    }
+
+    private void checkUpdates(int id, JavaScriptReplyProxy reply) {
+        Updater.checkNow(this, (r, error) -> {
+            if (error != null) {
+                replyError(reply, id, "offline", false);
+                return;
+            }
+            try {
+                JSONObject out = new JSONObject()
+                        .put("versionName", BuildConfig.VERSION_NAME)
+                        .put("webVersion", Updater.currentVersion(this));
+                if (r.apkUrl != null) out.put("apkUrl", r.apkUrl).put("apkVersion", r.apkVersion);
+                if (r.webReady != null) out.put("webReady", r.webReady);
+                replyOk(reply, id, out);
+            } catch (Exception e) {
+                replyError(reply, id, "failed", false);
+            }
+        });
     }
 
     private void startSave(int id, JSONObject msg, JavaScriptReplyProxy reply) {

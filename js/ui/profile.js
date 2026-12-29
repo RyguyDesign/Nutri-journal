@@ -392,6 +392,50 @@ async function dataCard() {
 }
 
 /** Me: only about you. Diet, fasting, targets and food preferences are on #/diet. */
+// Android app only: version and a manual update check, for when the update
+// pop-up was dismissed or someone wants the newest version now.
+function appCard() {
+  const version = h('p', { class: 'muted small', id: 'app-version' });
+  const status = h('p', { class: 'small app-update-status', role: 'status', 'aria-live': 'polite' });
+  const actions = h('div', { class: 'actions' });
+  const checkBtn = h('button', { type: 'button', class: 'btn', id: 'check-updates' }, t('app.check'));
+  // web version is YYYYMMDDHHMMSS (UTC): show it as a date and time
+  const when = (v) => {
+    const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(v || '');
+    if (!m) return v || '';
+    const d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]));
+    return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
+  const showVersion = (v) => { version.textContent = t('app.version', { app: v.versionName, web: when(v.webVersion) }); };
+
+  native.appInfo().then(showVersion).catch(() => {});
+
+  checkBtn.addEventListener('click', async () => {
+    checkBtn.disabled = true;
+    status.textContent = t('app.checking');
+    actions.replaceChildren(checkBtn);
+    try {
+      const r = await native.checkUpdates();
+      showVersion(r);
+      if (r.apkUrl) {
+        status.textContent = t('app.apkAvailable', { v: r.apkVersion || '' });
+        actions.append(h('button', { type: 'button', class: 'btn primary', onclick: () => native.openApk(r.apkUrl).catch(() => {}) }, t('app.download')));
+      } else if (r.webReady) {
+        status.textContent = t('app.webReady');
+        actions.append(h('button', { type: 'button', class: 'btn primary', onclick: () => native.applyUpdate().catch(() => {}) }, t('app.restartNow')));
+      } else {
+        status.textContent = t('app.upToDate');
+      }
+    } catch {
+      status.textContent = t('app.checkFailed');
+    } finally {
+      checkBtn.disabled = false;
+    }
+  });
+  actions.append(checkBtn);
+  return h('section', { class: 'card', id: 'app-card' }, h('h2', {}, t('app.title')), version, status, actions);
+}
+
 export async function render(root) {
   const [profile, targets] = await Promise.all([store.getProfile(), store.getTargets()]);
   const pointer = h(
@@ -401,5 +445,5 @@ export async function render(root) {
     h('p', { class: 'muted small' }, t(targets ? 'me.dietBody' : 'me.dietBodyNew')),
     h('a', { class: targets ? 'link-btn' : 'btn primary', href: '#/diet' }, `${t('me.dietLink')} →`),
   );
-  root.replaceChildren(h('h1', { class: 'page-title' }, t('profile.title')), profileForm(profile), pointer, await dataCard());
+  root.replaceChildren(h('h1', { class: 'page-title' }, t('profile.title')), profileForm(profile), pointer, await dataCard(), native.IN_APP ? appCard() : null);
 }

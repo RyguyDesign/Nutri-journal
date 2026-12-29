@@ -1688,3 +1688,5 @@ body { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-
 .privacy-card p:last-child { margin-bottom: 0; }
 #delete-all { min-height: 44px; }
 .data-privacy { margin: 14px 0 6px; }
+.app-update-status { margin: 8px 0 12px; }
+.app-update-status:empty { display: none; }
